@@ -1,3 +1,7 @@
+"""Adaptive RK4 solver for Newtonian and TOV stars with P = K eps^Gamma.
+
+Equations: Silbar & Reddy, Am. J. Phys. 72, 892 (2004).
+"""
 from dataclasses import dataclass
 
 import numpy as np
