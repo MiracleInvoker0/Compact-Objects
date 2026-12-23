@@ -1,7 +1,3 @@
-"""Adaptive RK4 solver for Newtonian and TOV stars with P = K eps^Gamma.
-
-Equations: Silbar & Reddy, Am. J. Phys. 72, 892 (2004).
-"""
 from dataclasses import dataclass
 
 import numpy as np
@@ -9,13 +5,12 @@ from numba import njit
 
 from .units import km_to_msun
 
-K_DEFAULT = 100.0     # km^2
+K_DEFAULT = 100.0   
 GAMMA_DEFAULT = 2.0
 
 
 @njit(cache=True)
 def eps_of_p(p, K, gamma):
-    # RK4 trial stages can overshoot the surface, so clamp P <= 0.
     return (p / K) ** (1.0 / gamma) if p > 0.0 else 0.0
 
 
@@ -39,14 +34,13 @@ def integrate(eps_c, K, gamma, relativistic, f, dr_min, dr_max, max_steps):
 
     p_c = K * eps_c**gamma
     p_stop = 1e-10 * p_c
-    r = 1e-5                      # start off-centre to avoid 0/0
+    r = 1e-5                      
     m = 4.0 / 3.0 * np.pi * r**3 * eps_c
     p = p_c
     r_arr[0], m_arr[0], p_arr[0] = r, m, p
 
     for i in range(1, max_steps):
         k1m, k1p = rhs(r, m, p, K, gamma, relativistic)
-        # step = fraction f of the pressure scale height, within bounds
         dr = dr_max
         if k1p < 0.0:
             dr = min(dr_max, max(dr_min, f * p / -k1p))
@@ -57,7 +51,7 @@ def integrate(eps_c, K, gamma, relativistic, f, dr_min, dr_max, max_steps):
         m_new = m + dr / 6.0 * (k1m + 2 * k2m + 2 * k3m + k4m)
         p_new = p + dr / 6.0 * (k1p + 2 * k2p + 2 * k3p + k4p)
 
-        if p_new <= p_stop:       # interpolate to the surface
+        if p_new <= p_stop:     
             s = (p - p_stop) / (p - p_new)
             r_arr[i] = r + s * dr
             m_arr[i] = m + s * (m_new - m)
@@ -72,9 +66,9 @@ def integrate(eps_c, K, gamma, relativistic, f, dr_min, dr_max, max_steps):
 
 @dataclass
 class Star:
-    r: np.ndarray      # km
-    m: np.ndarray      # km (geometric mass)
-    p: np.ndarray      # km^-2
+    r: np.ndarray   
+    m: np.ndarray   
+    p: np.ndarray     
 
     @property
     def R(self):

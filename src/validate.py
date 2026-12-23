@@ -2,11 +2,14 @@ import numpy as np
 from scipy.integrate import solve_ivp
 from .solver import solve_star, rhs,K_DEFAULT,GAMMA_DEFAULT
 from .units import km_to_msun
+def report(label, error):
+    status = "PASS" if error < 1e-4 else "FAIL"
+    print(f"  {label:<28}{error:>10.1e}   {status}")
 def check_lane_emden():
     star = solve_star(1e-3, relativistic= False)
     exact = np.sqrt(np.pi*K_DEFAULT/2)
     error =abs(star.R/exact -1)
-    print(f"Lane-Emden: R={star.R:.6f},exact={exact:.6f},error={error:.1e}")
+    report("Lane-Emden radius", error)
 def reference(eps_c, relativistic):
     r0 = 1e-5
     p_c = K_DEFAULT * eps_c**GAMMA_DEFAULT
@@ -27,9 +30,13 @@ def compare(relativistic):
     R, M = reference(1e-3, relativistic)
     fine = solve_star(1e-3, relativistic, f=0.01, dr_max=0.025)
     name = "TOV" if relativistic else "Newtonian"
-    print(f"{name}: vs solve_ivp  dR={abs(star.R/R-1):.1e}, dM={abs(star.M/M-1):.1e}")
-    print(f"{name}: half step     dR={abs(star.R/fine.R-1):.1e}, dM={abs(star.M/fine.M-1):.1e}")
+    report(f"{name} R vs solve_ivp", abs(star.R/R - 1))
+    report(f"{name} M vs solve_ivp", abs(star.M/M - 1))
+    report(f"{name} R half step", abs(star.R/fine.R - 1))
+    report(f"{name} M half step", abs(star.M/fine.M - 1))
 if __name__ == "__main__":
+    print("\nSOLVER VALIDATION (target: error < 1e-4)")
+    print("-" * 49)
     check_lane_emden()
     compare(True)
     compare(False)
