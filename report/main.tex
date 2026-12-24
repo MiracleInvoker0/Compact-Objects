@@ -1,0 +1,180 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath,graphicx,booktabs,url,float}
+\usepackage[margin=2.5cm]{geometry}
+\graphicspath{{./}{../figures/}}
+
+\title{Inside a Neutron Star: Testing Equations of State\\ against Observations}
+\author{Dev Lohan\\ IISER Kolkata}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We solve the Tolman--Oppenheimer--Volkoff (TOV) equations with an adaptive
+Runge--Kutta scheme, first for a toy polytrope and then for four tabulated
+equations of state (EoS): SLy4, APR4, MPA1 and MS1. Comparing with pulsar,
+NICER and GW170817 measurements and a causality condition, we find that only
+SLy4 has no outright failure, and its causality result is marginal.
+\end{abstract}
+
+\section{Working Formula}
+A neutron star is held in balance by the pressure of dense matter against
+gravity. In units $G=c=1$, a static spherical star obeys \cite{silbar}
+\begin{align}
+\frac{dm}{dr} &= 4\pi r^2\varepsilon, \\
+\frac{dP}{dr} &= -\frac{(\varepsilon+P)(m+4\pi r^3P)}{r(r-2m)},
+\end{align}
+where $m$ is the enclosed mass, $P$ the pressure and $\varepsilon$ the energy
+density. The Newtonian limit is $dP/dr=-m\varepsilon/r^2$. In general
+relativity pressure also gravitates, which strengthens gravity. An EoS
+$P(\varepsilon)$ closes the system, and each central density
+$\varepsilon_c$ then gives one star of mass $M$ and radius $R$.
+
+\section{Numerical methods}
+We integrate outward from $r_0=10^{-5}$\,km, with
+$m(r_0)=\tfrac{4}{3}\pi r_0^3\varepsilon_c$, using our own fourth-order
+Runge--Kutta scheme. The step is tied to the pressure scale height
+$P/|dP/dr|$. The surface is found by interpolating to $P=10^{-10}P_c$, or to
+the lowest tabulated pressure if that is larger. The inner loop is compiled
+with Numba. A sweep of 100 polytropic stars takes 0.056\,s on an AMD Ryzen 9
+8940HX.
+
+The maximum mass is found by bounded minimisation of $-M$ over
+$\log_{10}\varepsilon_c$. Stars denser than this ($dM/d\varepsilon_c<0$) are
+unstable.
+
+The realistic EoS tables are piecewise-polytrope fits \cite{read}. We
+interpolate $\log P$ against $\log\varepsilon$ with a shape-preserving PCHIP
+spline, evaluated on 5000 points. It differs from a cubic spline by at most
+about 0.5\% in pressure.
+
+\section{Validation}
+For the polytrope at $\varepsilon_c=10^{-3}\,\mathrm{km^{-2}}$ the relative
+errors are:
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+Check & $\Delta R/R$ & $\Delta M/M$ \\
+\midrule
+TOV vs \texttt{solve\_ivp} & $1.2\times10^{-6}$ & $4.0\times10^{-6}$ \\
+TOV, halved step & $9.2\times10^{-7}$ & $3.0\times10^{-6}$ \\
+Newtonian vs \texttt{solve\_ivp} & $6.7\times10^{-10}$ & $7.2\times10^{-6}$ \\
+Newtonian, halved step & $7.3\times10^{-9}$ & $5.4\times10^{-6}$ \\
+\bottomrule
+\end{tabular}
+\caption{Solver validation.}
+\end{table}
+The Newtonian radius agrees with the Lane--Emden result $R=\sqrt{\pi K/2}$
+to $1.0\times10^{-5}$. For SLy4 we obtain $M_{\max}=2.05\,M_\odot$ and
+$R_{1.4}=11.7$\,km, consistent with the published values \cite{read}.
+
+\section{Toy model: Newtonian against relativistic gravity}
+We take $P=K\varepsilon^2$ with $K=100\,\mathrm{km^2}$. TOV gravity gives
+$M_{\max}=1.351\,M_\odot$ at
+$\varepsilon_c=4.2\times10^{-3}\,\mathrm{km^{-2}}$, with $R=7.53$\,km. At
+$\varepsilon_c=2\times10^{-2}\,\mathrm{km^{-2}}$ the Newtonian mass reaches
+$33.95\,M_\odot$, against $1.12\,M_\odot$ for TOV. Relativistic gravity
+therefore imposes a maximum mass that this Newtonian model lacks.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{profiles.png}
+\caption{Pressure and mass profiles, Newtonian (dashed) and TOV (solid).}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.65\textwidth]{mass_curve.png}
+\caption{Mass against central density. The shaded region is unstable for TOV.}
+\end{figure}
+
+\section{Realistic equations of state}
+\subsection{Tests}
+\begin{itemize}
+\item \textbf{Heavy pulsar:} $M_{\max}\geq 2.01\,M_\odot$, from
+$2.08\pm0.07\,M_\odot$ for PSR J0740+6620 \cite{fonseca}.
+\item \textbf{NICER:} the stable branch must enter the 95\% region
+$\chi^2\leq5.99$ for PSR J0030+0451 \cite{miller} and PSR J0740+6620
+\cite{riley}, treated as uncorrelated Gaussians.
+\item \textbf{GW170817:} $R_{1.4}=11.9\pm1.4$\,km (90\%) \cite{abbott}.
+\item \textbf{Causality:} $c_s^2=dP/d\varepsilon\leq1$ in all stable stars.
+\end{itemize}
+
+\subsection{Results}
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+EoS & $M_{\max}$ ($M_\odot$) & $R_{1.4}$ (km) & $\chi^2$ J0030 & $\chi^2$ J0740 \\
+\midrule
+SLy4 & 2.048 & 11.68 & 1.41 & 3.78 \\
+APR4 & 2.188 & 11.29 & 2.27 & 2.39 \\
+MPA1 & 2.457 & 12.40 & 0.28 & 0.00 \\
+MS1  & 2.753 & 14.87 & 2.62 & 4.95 \\
+\bottomrule
+\end{tabular}
+\caption{Predictions and NICER scores (200 central densities per EoS).}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{mr_curves.png}
+\caption{Mass--radius curves and observations. Dotted parts are unstable.}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+EoS & Densest stable star & $c_s>1$ above & Verdict \\
+\midrule
+SLy4 & 1605 & 1606 & marginal \\
+APR4 & 1566 & 1010 & fail \\
+MPA1 & 1188 & 1004 & fail \\
+MS1  & 905  & never & pass \\
+\bottomrule
+\end{tabular}
+\caption{Causality test. Densities are in MeV\,fm$^{-3}$.}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+EoS & Heavy pulsar & NICER & GW170817 & Causality \\
+\midrule
+SLy4 & pass & pass & pass & marginal \\
+APR4 & pass & pass & pass & fail \\
+MPA1 & pass & pass & pass & fail \\
+MS1  & pass & pass & fail & pass \\
+\bottomrule
+\end{tabular}
+\caption{Overall verdict.}
+\end{table}
+
+\section{Conclusions}
+All four models support the heaviest pulsar and pass both NICER tests, so
+these data alone do not separate them. MS1 predicts $R_{1.4}=14.87$\,km, above
+the GW170817 range, and is disfavoured. APR4 and MPA1 match the observations
+but exceed the speed of sound limit inside their heaviest stable stars. SLy4
+is the only model with no outright failure, although it reaches the causal
+limit very close to its maximum mass. MPA1 lies closest to the NICER
+measurements.
+
+\subsection*{Limitations}
+The causality failures may partly come from the piecewise-polytrope fitting.
+The NICER regions are simplified, and the tests mix confidence levels, so this
+is a screening and not a joint statistical analysis.
+
+
+\begin{thebibliography}{9}
+\bibitem{silbar} R. R. Silbar and S. Reddy, Am. J. Phys. \textbf{72}, 892 (2004).
+\bibitem{read} J. S. Read et al., Phys. Rev. D \textbf{79}, 124032 (2009).
+\bibitem{fonseca} E. Fonseca et al., Astrophys. J. Lett. \textbf{915}, L12 (2021).
+\bibitem{miller} M. C. Miller et al., Astrophys. J. Lett. \textbf{887}, L24 (2019).
+\bibitem{riley} T. E. Riley et al., Astrophys. J. Lett. \textbf{918}, L27 (2021).
+\bibitem{abbott} B. P. Abbott et al., Phys. Rev. Lett. \textbf{121}, 161101 (2018).
+\end{thebibliography}
+\end{document}
